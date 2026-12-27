@@ -1,6 +1,8 @@
-# Score keeper
+# <img src="public/icon.svg" width="40" alt=""> Score keeper
 
 A web app for scoring games played in rounds, such as Flip 7 or Llama. Add players by full name, enter each round's points, and it keeps the running totals.
+
+![The score keeper on a phone: setting up, a Flip 7 game and a Llama game](docs/screenshot.png)
 
 - Sorts by total points after every round; switch to name order at any time.
 - Shows each round's points and running total. Tap a round number to correct or delete it.
