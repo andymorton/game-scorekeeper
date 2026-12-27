@@ -1,10 +1,11 @@
 # Score keeper
 
-A web app for scoring games played in rounds, such as Flip 7. Add players by full name, enter each round's points, and it keeps the running totals.
+A web app for scoring games played in rounds, such as Flip 7 or Llama. Add players by full name, enter each round's points, and it keeps the running totals.
 
 - Sorts by total points after every round; switch to name order at any time.
 - Shows each round's points and running total. Tap a round number to correct or delete it.
-- Optional target score (200 by default) with winner and tie detection.
+- Presets for Flip 7 (to 200, highest wins) and Llama (to 40, lowest wins, minus scores on), or set your own rules.
+- Optional target score with winner and tie detection. Highest or lowest total can win.
 - Optional minus scores. Rename, add or remove players mid-game.
 - Works offline and can be added to a phone's home screen.
 

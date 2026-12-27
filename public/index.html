@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Score keeper</title>
-<meta name="claude:search" content="A score keeper for card and board games played in rounds, in the style of a Flip 7 scorer. Add players by full name, enter each round's points, and running totals update and re-sort by total or name. Bold teal and yellow scoreboard with a round-by-round history.">
+<meta name="claude:search" content="A score keeper for card and board games played in rounds, in the style of a Flip 7 scorer. Add players by full name, enter each round's points, and running totals update and re-sort by total or name. Presets for Flip 7 and Llama, with highest or lowest total winning. Bold teal and yellow scoreboard with a round-by-round history.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b5c63">
 <link rel="manifest" href="manifest.webmanifest">
@@ -73,10 +73,12 @@ dialog::backdrop{background:#001416b0}dialog h2{margin:0 0 10px}
       <div class="add"><input id="name" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button>Add</button></div></form>
     <p id="eAdd" class="err" role="alert"></p>
     <ul id="names" class="names"></ul>
-    <h2>Game rules</h2>
+    <h2>Which game?</h2>
+    <div class="sort" id="presets" role="group" aria-label="Game presets"></div>
     <label for="target">Play to how many points?</label>
     <input id="target" inputmode="numeric" maxlength="6" placeholder="No target">
-    <p class="soft">Flip 7 is played to 200. Leave it empty for no target.</p>
+    <p class="soft">The game ends after the round where someone reaches this. Leave it empty for no target.</p>
+    <label class="check"><input id="low" type="checkbox"> Lowest total wins</label>
     <label class="check"><input id="neg" type="checkbox"> Allow minus scores</label>
     <button id="start" class="main save">Start game</button><p id="eStart" class="err" role="alert"></p>
   </section>
@@ -95,13 +97,15 @@ dialog::backdrop{background:#001416b0}dialog h2{margin:0 0 10px}
 const KEY='score-keeper-v1', $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // rounds: one {playerId: points} object per round. draft: points typed but not saved yet.
-let S={players:[],rounds:[],target:200,neg:false,sort:'total',started:false,draft:{},nextId:1};
+let S={players:[],rounds:[],target:200,neg:false,low:false,sort:'total',started:false,draft:{},nextId:1};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const GAMES=[{name:'Flip 7',target:200,low:false,neg:false},{name:'Llama',target:40,low:true,neg:true}];
+const isGame=g=>g.target===S.target&&g.low===S.low&&g.neg===S.neg;
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{$('nosave').hidden=false}};
 
 const total=(id,upTo=S.rounds.length)=>S.rounds.slice(0,upTo).reduce((n,r)=>n+(r[id]||0),0);
 const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});
-const ranked=()=>S.players.map(p=>({...p,total:total(p.id)})).sort((a,b)=>b.total-a.total||byName(a,b));
+const ranked=()=>S.players.map(p=>({...p,total:total(p.id)})).sort((a,b)=>(S.low?a.total-b.total:b.total-a.total)||byName(a,b));
 const signed=n=>n>0?'+'+n:String(n).replace('-','−');
 const show=n=>String(n).replace('-','−');
 
@@ -119,22 +123,23 @@ function render(){
   $('setup').hidden=S.started;$('game').hidden=$('tools').hidden=!S.started;
   if(!S.started){
     $('title').textContent='Score keeper';$('sub').textContent='Add everyone, then score each round.';
-    $('target').value=S.target||'';$('neg').checked=S.neg;
+    $('target').value=S.target||'';$('neg').checked=S.neg;$('low').checked=S.low;
+    $('presets').innerHTML=GAMES.map((g,i)=>`<button data-g="${i}" aria-pressed="${isGame(g)}">${g.name}</button>`).join('')+`<button data-g="other" aria-pressed="${!GAMES.some(isGame)}">Other game</button>`;
     $('names').innerHTML=S.players.map(p=>`<li><span>${esc(p.name)}</span><button data-del="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></li>`).join('');
     return;
   }
-  const n=S.rounds.length,R=ranked(),last=S.rounds[n-1],top=R[0].total;
+  const n=S.rounds.length,R=ranked(),last=S.rounds[n-1],top=R[0].total,most=Math.max(...R.map(p=>p.total));
   $('title').textContent='Round '+(n+1);
-  $('sub').textContent=S.target?'Playing to '+S.target:'No target score';
+  $('sub').textContent=(S.target?'Playing to '+S.target:'No target score')+(S.low?', lowest total wins':', highest total wins');
   $('sTotal').setAttribute('aria-pressed',S.sort==='total');$('sName').setAttribute('aria-pressed',S.sort==='name');
   const list=S.sort==='name'?[...R].sort(byName):R;
   $('board').innerHTML=list.map(p=>{
-    const rank=1+R.filter(q=>q.total>p.total).length;
+    const rank=1+R.filter(q=>S.low?q.total<p.total:q.total>p.total).length;
     return `<li class="${n&&p.total===top?'lead':''}"><span class="rank">${n?rank:''}</span><div class="who"><b>${esc(p.name)}</b><small>${last?signed(last[p.id]||0)+' last round':'No points yet'}</small></div><span class="total">${show(p.total)}</span>${ptsField('pts'+p.id,p,S.draft[p.id])}${S.target?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p.total/S.target*100))}%"></i></div>`:''}</li>`}).join('');
   $('save').textContent='Save round '+(n+1);
-  const win=n&&S.target&&top>=S.target,W=R.filter(p=>p.total===top);
+  const win=n&&S.target&&most>=S.target,W=R.filter(p=>p.total===top);
   $('win').hidden=!win;
-  if(win)$('win').innerHTML=W.length>1?`<b>It's a tie on ${top}</b><p>${W.map(p=>esc(p.name)).join(' and ')} are level. Play another round to decide it.</p>`:`<b>${esc(W[0].name)} wins with ${top}</b><p>You can keep playing, or start a new game.</p>`;
+  if(win)$('win').innerHTML=W.length>1?`<b>It's a tie on ${show(top)}</b><p>${W.map(p=>esc(p.name)).join(' and ')} are level. Play another round to decide it.</p>`:`<b>${esc(W[0].name)} wins with ${show(top)}</b><p>You can keep playing, or start a new game.</p>`;
   $('hist').hidden=!n;
   $('table').innerHTML='<tr><th scope="col">Player</th>'+S.rounds.map((_,i)=>`<th scope="col"><button data-round="${i}" aria-label="Correct round ${i+1}">${i+1}</button></th>`).join('')+'</tr>'+list.map(p=>`<tr><th scope="row">${esc(p.name)}</th>${S.rounds.map((r,i)=>`<td><b>${r[p.id]==null?'–':show(r[p.id])}</b><small>${show(total(p.id,i+1))}</small></td>`).join('')}</tr>`).join('');
 }
@@ -159,8 +164,12 @@ function readTarget(v,errId){
 
 $('fAdd').onsubmit=e=>{e.preventDefault();const m=addPlayer($('name').value);$('eAdd').textContent=m;if(!m){$('name').value='';$('eStart').textContent='';commit()}$('name').focus()};
 $('names').onclick=e=>{const id=e.target.dataset.del;if(id){S.players=S.players.filter(p=>p.id!=id);commit()}};
-$('target').onchange=e=>{const t=readTarget(e.target.value,'eStart');if(t!==null){S.target=t;$('eStart').textContent='';persist()}};
-$('neg').onchange=e=>{S.neg=e.target.checked;persist()};
+$('target').onchange=e=>{const t=readTarget(e.target.value,'eStart');if(t!==null){S.target=t;$('eStart').textContent='';commit()}};
+$('neg').onchange=e=>{S.neg=e.target.checked;commit()};
+$('low').onchange=e=>{S.low=e.target.checked;commit()};
+$('presets').onclick=e=>{const g=e.target.dataset.g;if(!g)return;$('eStart').textContent='';
+  if(g==='other')Object.assign(S,{target:0,low:false,neg:false});else{const{target,low,neg}=GAMES[g];Object.assign(S,{target,low,neg})}
+  commit();if(g==='other')$('target').focus()};
 $('start').onclick=()=>{
   if($('name').value.trim()){const m=addPlayer($('name').value);if(m){$('eAdd').textContent=m;return}$('name').value=''}
   const t=readTarget($('target').value,'eStart');if(t===null)return;
@@ -191,7 +200,7 @@ $('table').onclick=e=>{
 };
 $('bPlayers').onclick=()=>openDlg('Players and rules',
   S.players.map(p=>`<div class="row"><input id="nm${p.id}" data-name="${p.id}" maxlength="60" value="${esc(p.name)}" aria-label="Full name"><button type="button" class="bad" data-act="drop" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')+
-  `<label for="late">Add a player (starts on 0)</label><input id="late" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Full name"><p></p><label for="t2">Play to how many points?</label><input id="t2" inputmode="numeric" maxlength="6" placeholder="No target" value="${S.target||''}"><label class="check"><input id="n2" type="checkbox" ${S.neg?'checked':''}> Allow minus scores</label>`,
+  `<label for="late">Add a player (starts on 0)</label><input id="late" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Full name"><p></p><label for="t2">Play to how many points?</label><input id="t2" inputmode="numeric" maxlength="6" placeholder="No target" value="${S.target||''}"><label class="check"><input id="l2" type="checkbox" ${S.low?'checked':''}> Lowest total wins</label><label class="check"><input id="n2" type="checkbox" ${S.neg?'checked':''}> Allow minus scores</label>`,
   '<button class="main">Save changes</button>',
   ()=>{
     // Work on a copy, so a mistake or Cancel leaves the game untouched.
@@ -201,9 +210,9 @@ $('bPlayers').onclick=()=>openDlg('Players and rules',
     const bad=keep.some(p=>!p.name)?'Every player needs a name.':keep.some((p,i)=>keep.some((q,j)=>j>i&&!byName(p,q)))?'Two players have the same name.':keep.length<2?'Keep at least two players.':'';
     if(bad){$('eDlg').textContent=bad;return}
     if(late)S.nextId++;
-    S.players=keep;S.target=t;S.neg=$('n2').checked;closeDlg();commit();
+    S.players=keep;S.target=t;S.neg=$('n2').checked;S.low=$('l2').checked;closeDlg();commit();
   });
-$('bNew').onclick=()=>openDlg('Start a new game?','<p>This clears the scores for the current game.</p>','<button class="main">Same players</button><button type="button" data-act="fresh">Change players</button>',()=>reset(true));
+$('bNew').onclick=()=>openDlg('Start a new game?','<p>This clears the scores for the current game.</p>','<button class="main">Same players</button><button type="button" data-act="fresh">Change players or game</button>',()=>reset(true));
 function reset(started){S.rounds=[];S.draft={};S.sort='total';S.started=started;$('eRound').textContent='';closeDlg();commit();scrollTo(0,0)}
 $('dActs').onclick=$('dBody').onclick=e=>{
   const a=e.target.dataset.act;
