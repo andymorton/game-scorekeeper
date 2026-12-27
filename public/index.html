@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Score keeper</title>
+<meta name="claude:search" content="A score keeper for card and board games played in rounds, in the style of a Flip 7 scorer. Add players by full name, enter each round's points, and running totals update and re-sort by total or name. Bold teal and yellow scoreboard with a round-by-round history.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b5c63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#08282c);--ink:light-dark(#0c2b2f,#eefafa);--soft:light-dark(#4b666a,#a5c4c7);--line:light-dark(#cfdfe0,#24494e);--field:light-dark(#fff,#0d363b);--teal:#0b5c63;--sun:#ffc933;--bar:light-dark(#0b8a91,#35b9bd);--lead:light-dark(#fff1c4,#3a3a1c);--red:light-dark(#b3261e,#ff9c91)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--teal);color:#fff;padding:20px max(16px,calc(50vw - 380px))}
+header>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+main{max-width:792px;margin:auto;padding:20px 16px 56px}
+h1{font-size:34px;line-height:1.05;font-weight:800;margin:0}
+h2{font-size:22px;line-height:1.15;margin:36px 0 10px}
+p{margin:6px 0}.soft{color:var(--soft)}header p{color:#d5eef0}
+button,input{font:inherit;min-height:44px;border-radius:10px}
+button{cursor:pointer;border:2px solid var(--line);background:var(--field);color:var(--ink);font-weight:500;padding:6px 14px}
+header button{background:transparent;color:#fff;border-color:#ffffff70}
+button.main{background:var(--sun);border-color:var(--sun);color:#17292b;font-weight:700;font-size:18px;min-height:52px;width:100%}
+button.bad{color:var(--red)}
+input{border:2px solid var(--line);background:var(--field);color:var(--ink);padding:6px 12px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--bar);flex:none}
+:focus-visible{outline:3px solid var(--bar);outline-offset:2px}header :focus-visible{outline-color:var(--sun)}
+label{font-weight:500}
+.add{display:flex;gap:8px;margin-top:6px}.add button{flex:none}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+.err{color:var(--red);font-weight:500;min-height:1.45em}
+ol,ul{list-style:none;margin:0;padding:0}
+.names li{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.names span{flex:1;overflow-wrap:anywhere;font-weight:500}
+.sort{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.sort button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.board li{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:12px 10px;border-bottom:1px solid var(--line)}
+.board li.lead{background:var(--lead);border-radius:10px}
+.rank{font-weight:800;font-size:20px;color:var(--soft)}.lead .rank{color:var(--ink)}
+.who b{display:block;font-weight:500;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+.who small{font-size:14px;color:var(--soft)}
+.total{font-weight:800;font-size:30px;line-height:1;font-variant-numeric:tabular-nums;text-align:right}
+.pts{display:flex;gap:4px}.pts input{width:74px;text-align:center;font-weight:700;font-size:18px;padding:6px 4px}.pts button{width:44px;padding:0}
+.bar{grid-column:2/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--bar)}
+#win{background:var(--sun);color:#17292b;border-radius:14px;padding:16px;margin-bottom:18px}#win b{font-size:24px;line-height:1.15;display:block;overflow-wrap:anywhere}#win p{margin:4px 0 0}
+.save{margin-top:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100%}
+th,td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child{position:sticky;left:0;background:var(--bg);text-align:left;width:34vw;max-width:220px;min-width:110px;white-space:normal;overflow-wrap:anywhere;font-weight:500}
+td b{display:block}td small{color:var(--soft);font-size:13px}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(480px,calc(100vw - 24px));max-height:88dvh;padding:20px}
+dialog::backdrop{background:#001416b0}dialog h2{margin:0 0 10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0}.row>label{overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.acts button{flex:1 1 130px}.acts .main{flex-basis:100%}
+@media(max-width:420px){.board li{gap:4px 8px;padding-inline:6px;grid-template-columns:22px minmax(0,1fr) auto auto}.total{font-size:26px}.pts input{width:62px}}
+</style>
+</head>
+<body>
+<header><div>
+  <div><h1 id="title">Score keeper</h1><p id="sub">Add everyone, then score each round.</p></div>
+  <div id="tools" hidden><button id="bPlayers">Players</button> <button id="bNew">New game</button></div>
+</div></header>
+<main>
+  <p id="nosave" class="err" hidden>This browser is blocking storage, so scores will be lost if you close the page.</p>
+  <section id="setup">
+    <form id="fAdd"><label for="name">Player's full name</label>
+      <div class="add"><input id="name" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button>Add</button></div></form>
+    <p id="eAdd" class="err" role="alert"></p>
+    <ul id="names" class="names"></ul>
+    <h2>Game rules</h2>
+    <label for="target">Play to how many points?</label>
+    <input id="target" inputmode="numeric" maxlength="6" placeholder="No target">
+    <p class="soft">Flip 7 is played to 200. Leave it empty for no target.</p>
+    <label class="check"><input id="neg" type="checkbox"> Allow minus scores</label>
+    <button id="start" class="main save">Start game</button><p id="eStart" class="err" role="alert"></p>
+  </section>
+  <section id="game" hidden>
+    <div id="win" role="status" hidden></div>
+    <div class="sort" role="group" aria-label="Sort players"><span class="soft">Sort by</span><button id="sTotal">Total points</button><button id="sName">Name</button></div>
+    <form id="fRound"><ol id="board" class="board"></ol>
+      <button class="main save" id="save"></button></form>
+    <p id="eRound" class="err" role="alert"></p>
+    <section id="hist" hidden><h2>Round by round</h2><p class="soft">Points scored, with the running total underneath. Tap a round to correct it.</p><div class="scroll"><table id="table"></table></div></section>
+  </section>
+</main>
+<dialog id="dlg" aria-labelledby="dTitle"><form id="fDlg"><h2 id="dTitle"></h2><div id="dBody"></div><p id="eDlg" class="err" role="alert"></p><div id="dActs" class="acts"></div></form></dialog>
+<script>
+{
+const KEY='score-keeper-v1', $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// rounds: one {playerId: points} object per round. draft: points typed but not saved yet.
+let S={players:[],rounds:[],target:200,neg:false,sort:'total',started:false,draft:{},nextId:1};
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{$('nosave').hidden=false}};
+
+const total=(id,upTo=S.rounds.length)=>S.rounds.slice(0,upTo).reduce((n,r)=>n+(r[id]||0),0);
+const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});
+const ranked=()=>S.players.map(p=>({...p,total:total(p.id)})).sort((a,b)=>b.total-a.total||byName(a,b));
+const signed=n=>n>0?'+'+n:String(n).replace('-','−');
+const show=n=>String(n).replace('-','−');
+
+// Returns a number, null when empty, or NaN when it is not a valid score.
+function parse(v){v=v.trim().replace('−','-');if(!v)return null;return /^-?\d{1,6}$/.test(v)&&(S.neg||v[0]!=='-')?+v:NaN}
+function addPlayer(raw){
+  const name=raw.trim().replace(/\s+/g,' ');
+  if(!name)return'Type a name first.';
+  if(S.players.some(p=>!byName(p,{name})))return name+' is already in the game.';
+  S.players.push({id:S.nextId++,name});return'';
+}
+const ptsField=(id,p,val)=>`<div class="pts">${S.neg?`<button type="button" data-flip="${id}" aria-label="Plus or minus for ${esc(p.name)}">±</button>`:''}<input id="${id}" data-p="${p.id}" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="0" aria-label="Points for ${esc(p.name)}" value="${esc(val??'')}"></div>`;
+
+function render(){
+  $('setup').hidden=S.started;$('game').hidden=$('tools').hidden=!S.started;
+  if(!S.started){
+    $('title').textContent='Score keeper';$('sub').textContent='Add everyone, then score each round.';
+    $('target').value=S.target||'';$('neg').checked=S.neg;
+    $('names').innerHTML=S.players.map(p=>`<li><span>${esc(p.name)}</span><button data-del="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></li>`).join('');
+    return;
+  }
+  const n=S.rounds.length,R=ranked(),last=S.rounds[n-1],top=R[0].total;
+  $('title').textContent='Round '+(n+1);
+  $('sub').textContent=S.target?'Playing to '+S.target:'No target score';
+  $('sTotal').setAttribute('aria-pressed',S.sort==='total');$('sName').setAttribute('aria-pressed',S.sort==='name');
+  const list=S.sort==='name'?[...R].sort(byName):R;
+  $('board').innerHTML=list.map(p=>{
+    const rank=1+R.filter(q=>q.total>p.total).length;
+    return `<li class="${n&&p.total===top?'lead':''}"><span class="rank">${n?rank:''}</span><div class="who"><b>${esc(p.name)}</b><small>${last?signed(last[p.id]||0)+' last round':'No points yet'}</small></div><span class="total">${show(p.total)}</span>${ptsField('pts'+p.id,p,S.draft[p.id])}${S.target?`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p.total/S.target*100))}%"></i></div>`:''}</li>`}).join('');
+  $('save').textContent='Save round '+(n+1);
+  const win=n&&S.target&&top>=S.target,W=R.filter(p=>p.total===top);
+  $('win').hidden=!win;
+  if(win)$('win').innerHTML=W.length>1?`<b>It's a tie on ${top}</b><p>${W.map(p=>esc(p.name)).join(' and ')} are level. Play another round to decide it.</p>`:`<b>${esc(W[0].name)} wins with ${top}</b><p>You can keep playing, or start a new game.</p>`;
+  $('hist').hidden=!n;
+  $('table').innerHTML='<tr><th scope="col">Player</th>'+S.rounds.map((_,i)=>`<th scope="col"><button data-round="${i}" aria-label="Correct round ${i+1}">${i+1}</button></th>`).join('')+'</tr>'+list.map(p=>`<tr><th scope="row">${esc(p.name)}</th>${S.rounds.map((r,i)=>`<td><b>${r[p.id]==null?'–':show(r[p.id])}</b><small>${show(total(p.id,i+1))}</small></td>`).join('')}</tr>`).join('');
+}
+const commit=()=>{persist();render()};
+
+// Reads every points box in a form. Returns the round, or null after showing what is wrong.
+function readRound(form,errId){
+  const round={};let any=false;
+  for(const i of form.querySelectorAll('input[data-p]')){
+    const v=parse(i.value);
+    if(Number.isNaN(v)){$(errId).textContent='Use whole numbers only'+(S.neg?'.':'. To use minus scores, turn them on under Players.');i.focus();return null}
+    if(v!==null)any=true;round[i.dataset.p]=v??0;
+  }
+  if(!any){$(errId).textContent='Enter points for at least one player. Empty boxes count as 0.';return null}
+  $(errId).textContent='';return round;
+}
+function readTarget(v,errId){
+  v=v.trim();if(!v)return 0;
+  if(/^\d+$/.test(v)&&+v>0)return +v;
+  $(errId).textContent='The target must be a whole number above 0, or empty.';return null;
+}
+
+$('fAdd').onsubmit=e=>{e.preventDefault();const m=addPlayer($('name').value);$('eAdd').textContent=m;if(!m){$('name').value='';$('eStart').textContent='';commit()}$('name').focus()};
+$('names').onclick=e=>{const id=e.target.dataset.del;if(id){S.players=S.players.filter(p=>p.id!=id);commit()}};
+$('target').onchange=e=>{const t=readTarget(e.target.value,'eStart');if(t!==null){S.target=t;$('eStart').textContent='';persist()}};
+$('neg').onchange=e=>{S.neg=e.target.checked;persist()};
+$('start').onclick=()=>{
+  if($('name').value.trim()){const m=addPlayer($('name').value);if(m){$('eAdd').textContent=m;return}$('name').value=''}
+  const t=readTarget($('target').value,'eStart');if(t===null)return;
+  if(S.players.length<2){$('eStart').textContent='Add at least two players.';commit();return}
+  S.target=t;S.started=true;S.sort='total';$('eAdd').textContent=$('eStart').textContent='';commit();scrollTo(0,0);
+};
+$('sTotal').onclick=()=>{S.sort='total';commit()};
+$('sName').onclick=()=>{S.sort='name';commit()};
+$('board').oninput=e=>{$('eRound').textContent='';S.draft[e.target.dataset.p]=e.target.value;persist()};
+$('fRound').onsubmit=e=>{
+  e.preventDefault();const r=readRound($('fRound'),'eRound');if(!r)return;
+  S.rounds.push(r);S.draft={};S.sort='total';document.activeElement.blur();commit();scrollTo(0,0);
+};
+addEventListener('click',e=>{const id=e.target.dataset?.flip;if(!id)return;const i=$(id),v=i.value.trim();i.value=/^[-−]/.test(v)?v.slice(1):'-'+v;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()});
+// Enter moves to the next box, and saves from the last one.
+addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.dataset?.p)return;const all=[...e.target.form.querySelectorAll('input[data-p]')],next=all[all.indexOf(e.target)+1];if(next){e.preventDefault();next.focus();next.select()}});
+
+let onSave=null;
+function openDlg(title,body,acts,save){$('dTitle').textContent=title;$('dBody').innerHTML=body;$('eDlg').textContent='';$('dActs').innerHTML=acts+'<button type="button" data-act="close">Cancel</button>';onSave=save;if(!$('dlg').open)$('dlg').showModal()}
+const closeDlg=()=>$('dlg').close();
+$('fDlg').onsubmit=e=>{e.preventDefault();onSave?.()};
+
+$('table').onclick=e=>{
+  const i=e.target.dataset.round;if(i==null)return;
+  openDlg('Correct round '+(+i+1),[...S.players].sort(byName).map(p=>`<div class="row"><label for="ed${p.id}">${esc(p.name)}</label>${ptsField('ed'+p.id,p,S.rounds[i][p.id])}</div>`).join(''),
+    `<button class="main">Save changes</button><button type="button" class="bad" data-act="delRound" data-i="${i}">Delete round</button>`,
+    ()=>{const r=readRound($('fDlg'),'eDlg');if(r){S.rounds[i]=r;closeDlg();commit()}});
+};
+$('bPlayers').onclick=()=>openDlg('Players and rules',
+  S.players.map(p=>`<div class="row"><input id="nm${p.id}" data-name="${p.id}" maxlength="60" value="${esc(p.name)}" aria-label="Full name"><button type="button" class="bad" data-act="drop" aria-label="Remove ${esc(p.name)}">Remove</button></div>`).join('')+
+  `<label for="late">Add a player (starts on 0)</label><input id="late" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Full name"><p></p><label for="t2">Play to how many points?</label><input id="t2" inputmode="numeric" maxlength="6" placeholder="No target" value="${S.target||''}"><label class="check"><input id="n2" type="checkbox" ${S.neg?'checked':''}> Allow minus scores</label>`,
+  '<button class="main">Save changes</button>',
+  ()=>{
+    // Work on a copy, so a mistake or Cancel leaves the game untouched.
+    const t=readTarget($('t2').value,'eDlg');if(t===null)return;
+    const keep=[...$('dBody').querySelectorAll('[data-name]')].map(i=>({id:+i.dataset.name,name:i.value.trim().replace(/\s+/g,' ')}));
+    const late=$('late').value.trim().replace(/\s+/g,' ');if(late)keep.push({id:S.nextId,name:late});
+    const bad=keep.some(p=>!p.name)?'Every player needs a name.':keep.some((p,i)=>keep.some((q,j)=>j>i&&!byName(p,q)))?'Two players have the same name.':keep.length<2?'Keep at least two players.':'';
+    if(bad){$('eDlg').textContent=bad;return}
+    if(late)S.nextId++;
+    S.players=keep;S.target=t;S.neg=$('n2').checked;closeDlg();commit();
+  });
+$('bNew').onclick=()=>openDlg('Start a new game?','<p>This clears the scores for the current game.</p>','<button class="main">Same players</button><button type="button" data-act="fresh">Change players</button>',()=>reset(true));
+function reset(started){S.rounds=[];S.draft={};S.sort='total';S.started=started;$('eRound').textContent='';closeDlg();commit();scrollTo(0,0)}
+$('dActs').onclick=$('dBody').onclick=e=>{
+  const a=e.target.dataset.act;
+  if(a==='close')closeDlg();
+  if(a==='fresh')reset(false);
+  if(a==='drop')e.target.parentElement.remove();
+  if(a==='delRound'){S.rounds.splice(+e.target.dataset.i,1);closeDlg();commit()}
+};
+persist();render();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch{}
+}
+</script>
+</body>
+</html>

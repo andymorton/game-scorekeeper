@@ -1,0 +1,7 @@
+{
+  "routes": [{ "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } }],
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+  }
+}
